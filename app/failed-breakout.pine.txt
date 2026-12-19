@@ -1,0 +1,73 @@
+//@version=6
+indicator("Failed breakout, then breakdown", overlay=true, max_boxes_count=500, max_labels_count=500, max_lines_count=500)
+// Rally over the earlier swing high, two tests of the top, then a fast fall
+// through the low the rally started from. Uses only bars up to the signal bar.
+sweepX = input.float(0.5, "Break above earlier high (x range)", minval=0, step=0.1)
+rallyX = input.float(4.0, "Rally height (x range)", minval=1, step=0.5)
+dropX  = input.float(5.0, "Drop from top (x range)", minval=1, step=0.5)
+speedX = input.float(4.0, "Fastest 5-bar fall (x range)", minval=1, step=0.5)
+boxCol = input.color(color.purple, "Box")
+
+ist = time + 19800000  // UTC to IST, in milliseconds
+day = math.floor(ist / 86400000)
+mins = math.floor(ist % 86400000 / 60000)
+newDay = bar_index == 0 or day != day[1]
+var int n = 0
+n := newDay ? 0 : n + 1
+rng  = newDay ? high - low : math.max(high, close[1]) - math.min(low, close[1])
+unit = ta.median(rng, 31)
+// the feed prints flat bars after 15:15 from 3 Aug 2026, so skip them
+quiet = mins >= 915 and day >= 20668
+near = ta.highest(high, 28) - close >= dropX * ta.lowest(unit, 28)
+var int lastPeak = -1
+
+if n >= 35 and near and not quiet
+    // highest high of the last 27 bars
+    int p = 27
+    for k = 26 to 1
+        if high[k] > high[p]
+            p := k
+    float top = high[p]
+    float a = unit[p]
+    int np = n - p
+    bool ok = np >= 30 and bar_index - p != lastPeak and top > high and top - close >= dropX * a
+    if ok
+        for k = p + 1 to p + math.min(45, np)
+            if high[k] > top
+                ok := false
+    if ok
+        // low the rally started from
+        int b = p + 20
+        for k = p + 19 to p + 1
+            if low[k] < low[b]
+                b := k
+        float base = low[b]
+        int back = math.min(45, n - b)
+        ok := close < base and top - base >= rallyX * a and back >= 10
+        if ok
+            float prior = high[b + 1]
+            int pk = b + 1
+            for k = b + 1 to b + back
+                if high[k] > prior
+                    prior := high[k]
+                    pk := k
+            ok := top >= prior + sweepX * a and prior > base + a
+            float fast = 0.0
+            for k = 0 to p - 1
+                fast := math.max(fast, close[k + 5] - close[k])
+            ok := ok and fast >= speedX * a
+            // second test of the top, at least 3 bars from the peak
+            bool two = false
+            if ok
+                for j = math.min(b - 1, p + 15) to math.max(1, p - 12)
+                    if math.abs(j - p) >= 3 and high[j] >= high[j + 1] and high[j] >= high[j - 1]
+                        float dip = low[math.min(j, p) + 1]
+                        for k = math.min(j, p) + 1 to math.max(j, p) - 1
+                            dip := math.min(dip, low[k])
+                        if top - high[j] <= 2.5 * a and high[j] - dip >= 1.2 * a and high[j] > prior - 0.5 * a and dip > base + a
+                            two := true
+            if ok and two
+                lastPeak := bar_index - p
+                box.new(bar_index - b, top, bar_index, base, border_color=boxCol, border_width=2, bgcolor=color.new(boxCol, 80))
+                line.new(bar_index - pk, prior, bar_index, prior, color=boxCol, style=line.style_dashed)
+                label.new(bar_index, high, "Breakdown", color=color.red, textcolor=color.white, style=label.style_label_down)

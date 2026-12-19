@@ -1,0 +1,3 @@
+* text=auto
+*.bat text eol=crlf
+app/lib/*.js linguist-vendored

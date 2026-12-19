@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Nifty Pine charts</title>
+<meta name="claude:search" content="A candlestick charting app for Nifty 50 and NSE stocks with a Pine Script editor and drawing tools. Pick a timeframe, draw trend lines, rectangles and Fibonacci levels, and run Pine v5 or v6 indicators and strategies. A second tab lists every failed breakout and breakdown found in six months of one-minute Nifty bars. Similar to a small TradingView.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1c1d20);--ink:light-dark(#101113,#ecedef);--dim:light-dark(#5b5f66,#a0a4ab);--line:light-dark(#cfd1d5,#34363b);--hot:light-dark(#d63f00,#ff6a2b);--up:light-dark(#0f8a5f,#3fbf8f);--dn:light-dark(#d32f3f,#f2606c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Geist,system-ui,sans-serif;display:flex;flex-direction:column}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+button,select,input:not([type=checkbox]){min-height:38px;padding:0 12px}button{cursor:pointer}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:1px}.up{color:var(--up)}.dn{color:var(--dn)}.dim{color:var(--dim)}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px}
+h1{font-size:20px;font-weight:600;margin:0}#px{font-variant-numeric:tabular-nums}
+.grp{display:flex;gap:4px;flex-wrap:wrap}#tf button{padding:0 10px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:1px;background:var(--line);min-height:0;border-top:1px solid var(--line)}
+main.side{grid-template-columns:minmax(0,1fr) 390px}#panels{margin-inline-start:auto}
+#stage{display:flex;flex-direction:column;background:var(--panel)}#mid{flex:1;display:flex;min-height:0}#plot{flex:1;position:relative}
+#pad{position:absolute;inset:0;z-index:4;cursor:crosshair;touch-action:none}#note{position:absolute;z-index:6;width:190px}
+#tools{display:flex;flex-direction:column;gap:2px;padding:6px 4px;border-right:1px solid var(--line);overflow:auto}
+#tools button{height:38px;min-height:38px;padding:0 10px 0 7px;border-color:transparent;display:flex;gap:8px;align-items:center;flex:none;font-size:14px}#tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}#tools button:disabled{opacity:.35;cursor:default}
+#tools input{width:100%;height:34px;min-height:34px;padding:5px;border-color:transparent;flex:none}
+#foot{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:5px 10px;border-top:1px solid var(--line);font-size:14px}#foot button{min-height:34px;padding:0 9px;border-color:transparent}#foot button[aria-pressed=true]{border-color:var(--ink)}#foot #refresh{border-color:var(--line);font-weight:500}
+#state{flex:1;text-align:end;font-variant-numeric:tabular-nums}
+#sym{font-size:18px;font-weight:600;display:flex;gap:8px;align-items:center}#sym svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2}
+dialog{width:min(560px,94vw);height:min(620px,86vh);padding:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#0007}
+.dtop{display:flex;gap:8px;padding:14px 14px 8px}.dtop input{flex:1;font-size:16px}#kinds{padding:0 14px 10px}#kinds button{min-height:32px;font-size:14px}
+#found{flex:1;overflow:auto;border-top:1px solid var(--line)}#found button{display:grid;grid-template-columns:130px minmax(0,1fr) 50px;gap:10px;width:100%;border:0;border-radius:0;border-bottom:1px solid var(--line);text-align:start;align-items:center;min-height:44px}#found span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#found p{padding:14px;margin:0}#chart{position:absolute;inset:0}
+#legend{position:absolute;left:12px;top:8px;z-index:3;font-size:13px;pointer-events:none;font-variant-numeric:tabular-nums;max-width:80%}
+#legend div{display:flex;flex-wrap:wrap;gap:0 10px}#tables{position:absolute;inset:8px 70px 34px 8px;z-index:3;pointer-events:none}
+#tables table{position:absolute;border-collapse:collapse;font-size:13px}#tables td{padding:3px 8px}
+#wait{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:var(--panel)}
+aside{background:var(--bg);display:flex;flex-direction:column;min-height:0}
+.pane{flex:1;display:flex;flex-direction:column;gap:10px;padding:12px 14px;min-height:0;overflow:auto}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.row>select{flex:1}
+#code{flex:1;min-height:220px;width:100%;padding:10px;font:13px/1.5 "Geist Mono",monospace;white-space:pre;overflow:auto;resize:vertical;tab-size:4}
+#run{background:var(--hot);border-color:var(--hot);color:light-dark(#fff,#141517);font-weight:600}
+#msg{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}#msg.bad{color:var(--dn)}
+#on{list-style:none;margin:0;padding:0}#on li{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);padding:5px 0}#on span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#inputs{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:6px;align-items:center;font-size:14px}#inputs input,#inputs select{width:100%;padding:0 8px}#inputs input[type=checkbox]{width:20px;height:20px}
+#strat{display:grid;grid-template-columns:repeat(4,auto);gap:2px 12px;font-size:13px;font-variant-numeric:tabular-nums}#strat b{font-size:16px;font-weight:600;display:block}
+#list{display:grid;gap:8px}#list button{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;text-align:start;padding:8px;align-items:center}
+#list svg{width:120px;height:60px;display:block}#list small{display:block;font-size:13px;color:inherit;opacity:.8;font-variant-numeric:tabular-nums}
+.note{font-size:14px;margin:0}details{font-size:14px}summary{cursor:pointer}
+#drop{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 16px;background:var(--ink);color:var(--bg)}#drop button{color:var(--ink)}
+@media(max-width:860px){#tools span{display:none}html,body{height:auto}main{display:block}#stage{height:74vh;min-height:440px}#state{text-align:start;flex-basis:100%}#found button{grid-template-columns:105px minmax(0,1fr) 44px}aside{min-height:500px}#code{min-height:280px}}
+</style></head><body>
+<header>
+ <h1><button id="sym" aria-haspopup="dialog" title="Change symbol"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l5 5"/></svg><span id="symn">NIFTY</span></button></h1><div id="px" class="dim">Loading bars</div>
+ <div class="grp" id="tf" role="group" aria-label="Timeframe"></div>
+ <div class="grp"><input id="day" type="date" aria-label="Go to date"><button id="csv">Add CSV</button><input id="file" type="file" accept=".csv,text/csv" hidden></div>
+ <div class="grp" id="panels"><button id="tabP" aria-pressed="false">Pine Script</button><button id="tabM" aria-pressed="false">Matches</button></div>
+</header>
+<div id="drop" hidden><span id="dropt"></span><button id="merge">Merge into chart</button><button id="replace">Replace chart</button><button id="cancel">Cancel</button></div>
+<main id="main">
+ <section id="stage" aria-label="Price chart">
+  <div id="mid"><div id="tools" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical"></div>
+  <div id="plot"><div id="chart"></div><div id="pad" hidden></div><div id="legend"><div id="ohlc"></div><div id="vals"></div></div><div id="tables"></div><div id="wait">Loading six months of one-minute bars</div></div></div>
+  <div id="foot"><div class="grp" id="spans" role="group" aria-label="Date range"></div>
+   <span id="state" class="dim" role="status"></span><button id="reset">Reset view</button><button id="refresh" hidden>Refresh</button></div>
+ </section>
+ <aside id="side" hidden>
+  <div class="pane" id="paneP">
+   <div class="row"><select id="preset" aria-label="Example scripts"></select><button id="new">New</button></div>
+   <textarea id="code" spellcheck="false" autocapitalize="off" aria-label="Pine Script code"></textarea>
+   <div class="row"><button id="run">Add to chart</button><button id="upd" hidden>Update</button><button id="stop" hidden>Stop</button><span class="dim" style="font-size:13px">Ctrl+Enter runs</span></div>
+   <p id="msg" role="status"></p><div id="strat" hidden></div><div id="inputs"></div><ul id="on"></ul>
+  </div>
+  <div class="pane" id="paneM" hidden>
+   <p class="note" id="sum"></p>
+   <div class="row"><select id="sort" aria-label="Sort matches"><option value="date">Newest first</option><option value="sim">Closest shape first</option><option value="dropA">Biggest drop first</option></select></div>
+   <div id="list"></div>
+   <details><summary>How a match is defined</summary><p>Within one session: price rallies at least 4 times its typical one-minute range and breaks the highest high of the 45 bars before the rally. It tests the top twice, then closes below the low the rally started from within 27 bars of the peak. The fall must cover at least 5 times the typical range, with 4 of those inside some 5-bar stretch. Nothing after the breakdown bar is used. Shape score is the correlation of closes with the 84-bar screenshot: 1 is identical, 0 unrelated.</p></details>
+   <details><summary>Data and credits</summary><p>When this app runs on your own computer, candles come from Yahoo Finance, for personal use and possibly delayed. Stock names come from the NSE list. The built-in Nifty one-minute bars, 19 June to 18 December 2026, are from the <a href="https://github.com/technovusin/nifty50-historical-data">technovusin/nifty50-historical-data</a> repository (MIT, Copyright 2026 Technovus Solutions). None of this is an official NSE feed. From 3 August the bars after 15:15 are flat, so the scan skips them. Pine runs on <a href="https://github.com/LuxAlgo/PineTS">PineTS</a> by LuxAlgo (AGPL-3.0), and charts use TradingView Lightweight Charts. This page is not affiliated with TradingView.</p></details>
+  </div>
+ </aside>
+</main>
+<dialog id="find" aria-label="Symbol search"><div class="dtop"><input id="q" type="search" placeholder="Search symbol or company" autocomplete="off" aria-label="Search symbol or company"><button id="shut">Close</button></div><div class="grp" id="kinds" role="group" aria-label="Type"></div><div id="found"></div></dialog>
+<script src="lib/lightweight-charts-5.3.0.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body></html>
